@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tic Tac Toe</title>
-<meta name="claude:search" content="Ein Tic-Tac-Toe-Spiel im Browser, auch Drei gewinnt oder Kreis und Kreuz genannt. Man spielt gegen den Computer in drei Stufen, zu zweit an einem Gerät oder online: eine Lobby erstellen und einen Mitspieler per Link oder Code einladen. Mit Punktestand und markierter Gewinnreihe, in einem roten Spielkasten mit schwarzen Kreuzen und gelben Kreisen.">
+<meta name="description" content="Tic Tac Toe im Browser: gegen den Computer, zu zweit an einem Gerät oder online mit einem Freund per Einladungslink.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -21,7 +21,6 @@
   --line:light-dark(#d93a2b,#ff6b5a);
   --muted:light-dark(#6b5a52,#d7b5ae);
   --boxink:light-dark(#1b1b1f,#fbe9e5)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;
@@ -31,7 +30,6 @@ main{min-height:100%;display:grid;place-items:center;padding:24px max(16px,4vw)}
 @media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}}
 h1{font-size:clamp(36px,6vw,52px);line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.01em}
 .sub{margin:0 0 20px;opacity:.9}
-/* Spielkasten */
 .box{background:var(--box);border-radius:28px;padding:clamp(14px,2.6vw,24px);color:var(--boxink);
   box-shadow:0 2px 0 rgba(255,255,255,.5) inset,0 18px 0 -6px var(--bg2),0 30px 50px rgba(0,0,0,.28)}
 .status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px 14px;font-weight:700;font-size:18px;min-height:32px}
@@ -67,7 +65,6 @@ button.b.alt{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px cur
 button.b.lt{background:var(--ink);color:var(--bg)}
 button.b:disabled{opacity:.4;cursor:default}
 button.b:focus-visible,.seg input:focus-visible+span,input.t:focus-visible{outline:3px solid var(--o);outline-offset:2px}
-/* Seitenleiste */
 .side{display:grid;gap:20px}
 .score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .sc{background:var(--bg2);border-radius:18px;padding:12px 14px;display:grid;gap:2px}
@@ -85,9 +82,9 @@ legend{font-weight:700;margin-bottom:8px;padding:0}
 .note{font-size:14px;opacity:.85;margin:0}
 .hidden{display:none!important}
 kbd{font:inherit;font-weight:700}
-/* Online */
 .onl{background:var(--bg2);border-radius:22px;padding:16px;display:grid;gap:12px}
 .onl h2{margin:0;font-size:20px;line-height:1.2}
+.stack{display:grid;gap:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 input.t{flex:1 1 140px;min-height:44px;border-radius:999px;border:0;padding:0 16px;font:500 16px Rubik,system-ui,sans-serif;background:var(--ink);color:#1b1b1f}
 #o-code{text-transform:lowercase;letter-spacing:.08em}
@@ -140,20 +137,21 @@ input.t{flex:1 1 140px;min-height:44px;border-radius:999px;border:0;padding:0 16
     </fieldset>
 
     <div class="onl hidden" id="onl">
-      <div id="o-idle" class="hidden" style="display:grid;gap:12px">
+      <div id="o-idle" class="stack">
         <h2>Online gegen einen Freund</h2>
+        <input class="t" id="o-name" maxlength="20" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name">
         <button class="b lt" id="o-create">Lobby erstellen</button>
         <div class="or">oder mit Code beitreten:</div>
         <form class="row" id="o-joinform">
           <input class="t" id="o-code" maxlength="6" placeholder="z. B. k7m2qa" autocomplete="off" aria-label="Lobby-Code">
-          <button class="b alt" id="o-join" type="submit">Beitreten</button>
+          <button class="b alt" type="submit">Beitreten</button>
         </form>
       </div>
-      <div id="o-lobby" class="hidden" style="display:grid;gap:12px">
+      <div id="o-lobby" class="stack hidden">
         <div class="row" style="justify-content:space-between">
           <h2>Lobby</h2><span class="code" id="o-codeview"></span>
         </div>
-        <div>
+        <div id="o-invite">
           <div class="note" style="margin-bottom:6px">Einladungslink für deinen Mitspieler:</div>
           <div class="row">
             <input class="t" id="o-link" readonly aria-label="Einladungslink">
@@ -174,10 +172,12 @@ input.t{flex:1 1 140px;min-height:44px;border-radius:999px;border:0;padding:0 16
 </div>
 </main>
 
+<!-- PeerJS: verbindet zwei Browser direkt miteinander (für den Online-Modus) -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
-const BASE = 'https://claude.ai/artifact/2vRACskCZfQCCBDk3vSRzy';
+const PREFIX = 'ttt-lobby-r3d9-'; // macht die Lobby-IDs dieser Seite eindeutig
 const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const EMPTY = () => Array(9).fill('');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -185,11 +185,16 @@ const svgX = (cls='') => `<svg viewBox="0 0 100 100" class="mx ${cls}"><g class=
 const svgO = (cls='') => `<svg viewBox="0 0 100 100" class="mo ${cls}"><g class="sh"><circle cx="50" cy="50" r="33"/></g><g><circle cx="50" cy="50" r="33" transform="rotate(-90 50 50)"/></g></svg>`;
 const icon = (p, cls) => p === 'X' ? svgX(cls) : svgO(cls);
 const other = p => p === 'X' ? 'O' : 'X';
+const store = {
+  get(k, f) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch (e) { return f; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
 
 /* ---------- lokales Spiel ---------- */
-let S;
-const fresh = () => ({ board: EMPTY(), hist: [], starter: 'X', turn: 'X', mode: 'cpu', lvl: 'mid',
-  score: { X: 0, O: 0, D: 0 }, round: 1, done: false, last: -1, codeDraft: '' });
+const S = Object.assign({ board: EMPTY(), hist: [], starter: 'X', turn: 'X', mode: 'cpu', lvl: 'mid',
+  score: { X: 0, O: 0, D: 0 }, round: 1, done: false, last: -1, name: '' }, store.get('ttt-v1', {}));
+S.turn = S.starter; S.board = EMPTY(); S.hist = []; S.done = false; S.last = -1;
+if (S.mode === 'online') S.mode = 'cpu';
 
 function winner(b) {
   for (const l of LINES) { const [a,c,d] = l; if (b[a] && b[a] === b[c] && b[a] === b[d]) return { p: b[a], line: l }; }
@@ -223,7 +228,7 @@ function cpuMove() {
 }
 
 function save() {
-  try { localStorage.setItem('ttt-v1', JSON.stringify({ score: S.score, mode: S.mode === 'online' ? 'cpu' : S.mode, lvl: S.lvl, round: S.round, starter: S.starter })); } catch (e) {}
+  store.set('ttt-v1', { score: S.score, mode: S.mode === 'online' ? 'cpu' : S.mode, lvl: S.lvl, round: S.round, starter: S.starter, name: S.name });
 }
 
 let cpuTimer = 0;
@@ -263,13 +268,14 @@ function undo() {
   save(); render(); maybeCpu();
 }
 
-/* ---------- online ---------- */
-let db = null, user = null, me = null, canWrite = true, svc = 'wait';
-const names = {};
-let G = null; // { code, ref, unsub, data, loaded, timer, claiming, writing }
-let oMsg = '';
+/* ---------- online (PeerJS) ----------
+   Der Gastgeber (X) hält den Spielstand und prüft jeden Zug.
+   Der Gast (O) schickt nur Klicks und bekommt den Stand zurück. */
+let peer = null, conn = null, role = null, code = null, N = null, peerName = '', oMsg = '', joinTimer = 0;
+const freshNet = () => ({ board: EMPTY(), turn: 'X', starter: 'X', round: 1, score: { X: 0, O: 0, D: 0 }, done: false, last: -1 });
 
 function setMsg(t) { oMsg = t || ''; render(); }
+function myName() { return (S.name || '').trim().slice(0, 20); }
 
 function newCode() {
   const a = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -277,160 +283,165 @@ function newCode() {
   return s;
 }
 
-function setHash(code) {
-  try {
-    if (code) history.replaceState(null, '', '#g-' + code);
-    else history.replaceState(null, '', location.pathname + location.search);
-  } catch (e) { if (code) location.hash = 'g-' + code; }
+function setHash(c) {
+  try { history.replaceState(null, '', c ? '#' + c : location.pathname + location.search); } catch (e) {}
 }
 
-function nameOf(id) {
-  if (!id) return '';
-  if (id === me) return 'Du';
-  return names[id] || 'Mitspieler';
+function inviteLink() {
+  return location.href.split('#')[0] + '#' + code;
 }
 
-let nameKey = '';
-async function loadNames(ids) {
-  ids = ids.filter(Boolean);
-  const k = ids.join(',');
-  if (!user || k === nameKey) return;
-  nameKey = k;
-  try {
-    const ps = await user.profiles(ids);
-    for (const id of ids) if (ps && ps[id]) names[id] = ps[id].name || '';
-  } catch (e) {}
+function leave(keepMsg) {
+  clearTimeout(joinTimer);
+  try { conn && conn.close(); } catch (e) {}
+  try { peer && peer.destroy(); } catch (e) {}
+  peer = conn = role = code = N = null; peerName = '';
+  try { sessionStorage.removeItem('ttt-host'); } catch (e) {}
+  setHash('');
+  if (!keepMsg) oMsg = '';
   render();
 }
 
-function leave(silent) {
-  if (G) { try { G.unsub && G.unsub(); } catch (e) {} clearTimeout(G.timer); }
-  G = null;
-  setHash('');
-  if (!silent) setMsg('');
+function netError(e) {
+  const t = e && e.type;
+  if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed')
+    setMsg('Keine Verbindung zum Online-Dienst. Prüfe dein Internet und versuch es nochmal.');
+  else if (t === 'browser-incompatible') setMsg('Dein Browser unterstützt keine Online-Spiele. Versuch es mit Chrome, Firefox, Safari oder Edge.');
+  else setMsg('Online-Fehler: ' + (t || 'unbekannt') + '. Versuch es nochmal.');
 }
 
-function watch(code) {
+function hostLobby(c, keep) {
+  if (!window.Peer) { setMsg('Der Online-Dienst konnte nicht geladen werden. Prüfe dein Internet und lade die Seite neu.'); return; }
   leave(true);
-  const ref = db.doc('games/' + code);
-  G = { code, ref, data: null, loaded: false, claiming: false, writing: false };
-  oMsg = 'Verbinde mit der Lobby …';
-  G.timer = setTimeout(() => { if (G && !G.loaded) setMsg('Die Lobby lässt sich gerade nicht laden. Prüfe deine Verbindung – es wird weiter versucht.'); }, 10000);
-  const g = G;
-  g.unsub = ref.onSnapshot(snap => {
-    if (G !== g) return;
-    if (snap.metadata.fromCache && !snap.exists) return;
-    if (!snap.metadata.fromCache) { g.loaded = true; clearTimeout(g.timer); }
-    if (!snap.exists) {
-      if (g.loaded) { leave(true); setMsg('Diese Lobby gibt es nicht (mehr). Prüfe den Code oder erstelle eine neue.'); }
+  role = 'host'; code = c || newCode();
+  N = keep || freshNet();
+  oMsg = 'Lobby wird erstellt …';
+  render();
+  const p = peer = new Peer(PREFIX + code);
+  p.on('open', () => {
+    if (peer !== p) return;
+    setHash(code); persistHost(); setMsg('');
+  });
+  p.on('connection', c2 => {
+    if (conn && conn.open) {
+      c2.on('open', () => { c2.send({ t: 'full' }); setTimeout(() => c2.close(), 400); });
       return;
     }
-    const prev = g.data;
-    g.data = snap.data();
+    attach(c2);
+  });
+  p.on('error', e => {
+    if (peer !== p) return;
+    if (e.type === 'unavailable-id') { hostLobby(null, N); return; } // Code belegt: neuen nehmen
+    netError(e);
+  });
+  p.on('disconnected', () => { if (peer === p && !p.destroyed) try { p.reconnect(); } catch (e) {} });
+}
+
+function joinLobby(c) {
+  if (!window.Peer) { setMsg('Der Online-Dienst konnte nicht geladen werden. Prüfe dein Internet und lade die Seite neu.'); return; }
+  leave(true);
+  role = 'guest'; code = c; N = null;
+  oMsg = 'Verbinde mit der Lobby …';
+  render();
+  const p = peer = new Peer();
+  p.on('open', () => {
+    if (peer !== p) return;
     setHash(code);
-    if (g.loaded) {
-      const d = g.data;
-      if (d.x !== me && d.o !== me) {
-        if (!d.o && canWrite) claimSeat(g);
-        else oMsg = canWrite ? 'Die Lobby ist voll – du schaust zu.' : 'Du schaust zu. Zum Mitspielen muss der Besitzer dieser Seite dich als Bearbeiter einladen.';
-      } else if (/Verbinde|nicht laden/.test(oMsg)) oMsg = '';
-      if (prev && !prev.o && d.o && d.x === me) oMsg = '';
-    }
-    loadNames([g.data.x, g.data.o]);
-    render();
-  }, err => {
-    if (G !== g) return;
-    clearTimeout(g.timer);
-    setMsg('Verbindung zur Lobby verloren. Lade die Seite neu, um es nochmal zu versuchen.');
+    attach(p.connect(PREFIX + code, { reliable: true }));
+    joinTimer = setTimeout(() => { if (peer === p && !N) setMsg('Die Lobby antwortet nicht. Ist der Gastgeber noch auf der Seite?'); }, 12000);
+  });
+  p.on('error', e => {
+    if (peer !== p) return;
+    if (e.type === 'peer-unavailable') { leave(true); setMsg('Diese Lobby gibt es nicht (mehr). Prüfe den Code oder erstelle eine neue.'); return; }
+    netError(e);
   });
 }
 
-async function claimSeat(g) {
-  if (g.claiming) return;
-  g.claiming = true;
-  try {
-    const r = await g.ref.acquire({ holder: me, ttlMs: 5000 });
-    if (!r.acquired) { g.claiming = false; return; }
-    const snap = await g.ref.get();
-    const d = snap.exists ? snap.data() : null;
-    if (d && !d.o && d.x !== me) { await g.ref.update({ o: me }); oMsg = ''; }
-  } catch (e) {
-    if (e && e.code === 'invalid_argument') { canWrite = false; oMsg = 'Du schaust zu. Zum Mitspielen muss der Besitzer dieser Seite dich als Bearbeiter einladen.'; }
-    else oMsg = 'Beitreten hat nicht geklappt. Versuch es gleich nochmal.';
+function attach(c) {
+  conn = c;
+  c.on('open', () => {
+    if (conn !== c) return;
+    c.send({ t: 'hello', name: myName() });
+    if (role === 'host') sendState();
+    setMsg('');
+  });
+  c.on('data', m => { if (conn === c) onData(m); });
+  c.on('close', () => {
+    if (conn !== c) return;
+    conn = null; peerName = '';
+    if (role === 'host') setMsg('Dein Mitspieler hat die Lobby verlassen. Der Einladungslink funktioniert weiter.');
+    else setMsg('Die Verbindung zum Gastgeber ist weg. Öffne den Einladungslink nochmal, um wieder beizutreten.');
+  });
+}
+
+function onData(m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'hello') { peerName = String(m.name || '').slice(0, 20); render(); return; }
+  if (role === 'host') {
+    if (m.t === 'move') applyMove('O', Number(m.i));
+    else if (m.t === 'new') newRoundNet();
+  } else {
+    if (m.t === 'full') { leave(true); setMsg('Diese Lobby ist schon voll.'); }
+    else if (m.t === 'state') { const s = clean(m.s); if (s) { N = s; clearTimeout(joinTimer); render(); } }
   }
-  g.claiming = false;
-  render();
 }
 
-async function createLobby() {
-  if (svc !== 'ok') return;
-  if (!canWrite) { setMsg('Du kannst hier keine Lobby erstellen. Der Besitzer dieser Seite muss dich als Bearbeiter einladen.'); return; }
-  const code = newCode();
-  $('o-create').disabled = true;
-  try {
-    await db.doc('games/' + code).set({ x: me, o: null, board: EMPTY(), turn: 'X', starter: 'X', round: 1,
-      score: { X: 0, O: 0, D: 0 }, done: false, last: -1, created: Date.now() });
-    watch(code);
-  } catch (e) {
-    if (e && e.code === 'invalid_argument') canWrite = false;
-    setMsg(e && e.code === 'quota_exceeded' ? 'Es sind zu viele Lobbys gespeichert. Bitte den Besitzer, alte zu löschen.' : 'Die Lobby konnte nicht erstellt werden. Versuch es nochmal.');
-  }
-  $('o-create').disabled = false;
+function clean(s) {
+  if (!s || !Array.isArray(s.board) || s.board.length !== 9) return null;
+  const pc = v => v === 'X' || v === 'O' ? v : '';
+  const n = v => Math.max(0, Math.min(9999, Number(v) | 0));
+  return { board: s.board.map(pc), turn: pc(s.turn) || 'X', starter: pc(s.starter) || 'X', round: n(s.round) || 1,
+    score: { X: n(s.score && s.score.X), O: n(s.score && s.score.O), D: n(s.score && s.score.D) },
+    done: !!s.done, last: Number.isInteger(s.last) && s.last >= 0 && s.last < 9 ? s.last : -1 };
 }
 
-function joinCode(raw) {
-  const code = String(raw || '').trim().toLowerCase().replace(/^.*#g-/, '');
-  if (!/^[a-z0-9]{6}$/.test(code)) { setMsg('Ein Code hat 6 Zeichen, z. B. k7m2qa.'); return; }
-  if (svc !== 'ok') { pendingCode = code; return; }
-  watch(code);
-  render();
+function sendState() {
+  persistHost();
+  if (conn && conn.open) conn.send({ t: 'state', s: N });
 }
 
-function seat() {
-  if (!G || !G.data) return null;
-  return G.data.x === me ? 'X' : G.data.o === me ? 'O' : null;
+function persistHost() {
+  if (role !== 'host') return;
+  try { sessionStorage.setItem('ttt-host', JSON.stringify({ code, N })); } catch (e) {}
 }
 
-async function writeGame(patch) {
-  if (!G || G.writing) return;
-  const g = G;
-  g.writing = true;
-  g.data = Object.assign({}, g.data, patch); // sofort zeigen
-  render();
-  try { await g.ref.update(Object.assign({ moved: Date.now() }, patch)); }
-  catch (e) { setMsg('Der Zug wurde nicht gespeichert. Versuch es nochmal.'); }
-  g.writing = false;
+function applyMove(p, i) {
+  if (!N || N.done || !(i >= 0 && i < 9) || N.board[i] || N.turn !== p || !(conn && conn.open)) return;
+  N.board = N.board.slice(); N.board[i] = p; N.last = i;
+  const w = winner(N.board);
+  if (w) { N.done = true; N.score = Object.assign({}, N.score, { [w.p]: N.score[w.p] + 1 }); }
+  else N.turn = other(p);
+  sendState(); render();
 }
+
+function newRoundNet() {
+  if (!N || !N.done) return;
+  const st = other(N.starter);
+  Object.assign(N, { board: EMPTY(), turn: st, starter: st, round: N.round + 1, done: false, last: -1 });
+  sendState(); render();
+}
+
+const seat = () => role === 'host' ? 'X' : role === 'guest' ? 'O' : null;
 
 function playOnline(i) {
-  const d = G && G.data, s = seat();
-  if (!d || !d.o || d.done || d.board[i] || s !== d.turn) return;
-  const board = d.board.slice(); board[i] = s;
-  const w = winner(board);
-  const score = Object.assign({}, d.score);
-  if (w) score[w.p] = (score[w.p] || 0) + 1;
-  writeGame({ board, last: i, turn: w ? d.turn : other(d.turn), done: !!w, score });
+  if (!N || !conn || !conn.open || N.done || N.board[i] || N.turn !== seat()) return;
+  if (role === 'host') applyMove('X', i);
+  else conn.send({ t: 'move', i });
 }
 
-function newRoundOnline() {
-  const d = G && G.data;
-  if (!d || !seat() || !(d.done || d.board.every(v => !v))) return;
-  if (d.board.every(v => !v)) return;
-  const st = other(d.starter || 'X');
-  writeGame({ board: EMPTY(), turn: st, starter: st, round: (d.round || 1) + 1, done: false, last: -1 });
+function newOnline() {
+  if (!N || !N.done) return;
+  if (role === 'host') newRoundNet();
+  else if (conn && conn.open) conn.send({ t: 'new' });
 }
 
-let pendingCode = null;
-function hashCode() {
-  const m = /^#g-([a-z0-9]{6})$/.exec(location.hash || '');
-  return m ? m[1] : null;
-}
-function checkHash() {
-  const c = hashCode();
-  if (!S || !c || (G && G.code === c)) return;
+function fromHash() {
+  const m = /^#([a-z0-9]{6})$/.exec(location.hash || '');
+  if (!m || m[1] === code) return;
   S.mode = 'online';
-  if (svc === 'ok') watch(c); else pendingCode = c;
-  render();
+  let h = null; try { h = JSON.parse(sessionStorage.getItem('ttt-host') || 'null'); } catch (e) {}
+  if (h && h.code === m[1]) hostLobby(m[1], clean(h.N)); // Gastgeber hat neu geladen
+  else joinLobby(m[1]);
 }
 
 /* ---------- Anzeige ---------- */
@@ -440,16 +451,15 @@ function view() {
     return { board: S.board, turn: S.turn, done: S.done, last: S.last, score: S.score, round: S.round, nm,
       canPlay: !S.done && !(S.mode === 'cpu' && S.turn === 'O') };
   }
-  const d = G && G.data;
-  if (!d) return { board: EMPTY(), turn: 'X', done: false, last: -1, score: { X: 0, O: 0, D: 0 }, round: 0, nm: { X: 'X', O: 'O' }, canPlay: false, empty: true };
-  const s = seat();
-  return { board: d.board, turn: d.turn, done: d.done, last: d.last, score: d.score || { X: 0, O: 0, D: 0 }, round: d.round,
-    nm: { X: nameOf(d.x) || 'X', O: d.o ? nameOf(d.o) : 'Wartet …' }, canPlay: !!(d.o && !d.done && s === d.turn), seat: s, d };
+  const live = !!(conn && conn.open);
+  const nm = role === 'host' ? { X: 'Du', O: live ? (peerName || 'Gast') : 'Wartet …' } : { X: peerName || 'Gastgeber', O: 'Du' };
+  if (!N) return { board: EMPTY(), turn: 'X', done: false, last: -1, score: { X: 0, O: 0, D: 0 }, round: 0, nm, canPlay: false, empty: true, live };
+  return { board: N.board, turn: N.turn, done: N.done, last: N.last, score: N.score, round: N.round, nm, live,
+    canPlay: live && !N.done && N.turn === seat() };
 }
 
 let lastDrawn = '';
 function render() {
-  if (!S) return;
   const V = view(), w = winner(V.board), online = S.mode === 'online';
   const key = V.board.join('') + V.last;
   const anim = key !== lastDrawn && V.last >= 0; lastDrawn = key;
@@ -460,20 +470,20 @@ function render() {
     return `<button class="cell${dim ? ' dim' : ''}" data-i="${i}" aria-label="Feld ${i + 1}, ${v || 'leer'}" ${v || !V.canPlay ? 'disabled' : ''}>${inner}</button>`;
   }).join('') + (w && w.line ? winLine(w.line) : '');
 
-  // Statuszeile
   let st;
-  if (online && V.empty) st = svc === 'none' ? 'Online ist hier nicht verfügbar' : 'Erstelle eine Lobby oder tritt bei';
-  else if (online && !V.d.o) st = `${icon('X')}<span>Warte auf Mitspieler …</span>`;
+  if (online && !role) st = 'Erstelle eine Lobby oder tritt bei';
+  else if (online && role === 'host' && !V.live) st = `${icon('X')}<span>Warte auf Mitspieler …</span>`;
+  else if (online && V.empty) st = 'Verbinde …';
   else if (w && w.p === 'D') st = 'Unentschieden!';
   else if (w) {
     let t;
-    if (online) t = V.seat ? (w.p === V.seat ? 'Du hast gewonnen!' : esc(V.nm[w.p]) + ' gewinnt.') : esc(V.nm[w.p]) + ' gewinnt!';
+    if (online) t = w.p === seat() ? 'Du hast gewonnen!' : esc(V.nm[w.p]) + ' gewinnt.';
     else if (S.mode === 'cpu') t = w.p === 'X' ? 'Du hast gewonnen!' : 'Der Computer gewinnt.';
     else t = V.nm[w.p] + ' gewinnt!';
     st = `${icon(w.p)}<span>${t}</span>`;
   } else {
     let t;
-    if (online) t = V.seat === V.turn ? 'Du bist dran' : esc(V.nm[V.turn]) + ' ist dran';
+    if (online) t = V.turn === seat() ? 'Du bist dran' : esc(V.nm[V.turn]) + ' ist dran';
     else if (S.mode === 'cpu') t = V.turn === 'O' ? 'Computer überlegt …' : 'Du bist dran';
     else t = V.nm[V.turn] + ' ist dran';
     st = `${icon(V.turn)}<span>${t}</span>`;
@@ -492,25 +502,24 @@ function render() {
   $('undo').disabled = !S.hist.length;
   $('resetbox').classList.toggle('hidden', online);
   $('hint').classList.toggle('hidden', online);
-  $('new').disabled = online && !(V.d && V.seat && V.done);
+  $('new').disabled = online && !(N && N.done && V.live);
 
-  // Online-Bereich
   $('onl').classList.toggle('hidden', !online);
-  $('o-idle').classList.toggle('hidden', !online || !!G || svc !== 'ok');
-  $('o-lobby').classList.toggle('hidden', !online || !G || !G.data);
-  if (online && svc === 'wait' && !oMsg) $('o-msg').textContent = 'Verbinde …';
-  else if (online && svc === 'none') $('o-msg').textContent = 'Online-Spiele brauchen eine Anmeldung bei Claude. Öffne die Seite über ihren claude.ai-Link und melde dich an.';
-  else $('o-msg').textContent = oMsg;
-  if (G && G.data) {
-    $('o-codeview').textContent = G.code;
-    const link = BASE + '#g-' + G.code;
+  $('o-idle').classList.toggle('hidden', !!role);
+  $('o-lobby').classList.toggle('hidden', !role);
+  $('o-msg').textContent = oMsg;
+  if (role) {
+    $('o-codeview').textContent = code;
+    $('o-invite').classList.toggle('hidden', role !== 'host');
+    const link = inviteLink();
     if ($('o-link').value !== link) $('o-link').value = link;
-    const d = G.data;
+    const xN = role === 'host' ? 'Du' : (peerName || 'Gastgeber');
+    const oN = role === 'guest' ? 'Du' : (V.live ? (peerName || 'Gast') : '');
     $('o-players').innerHTML =
-      `<li>${icon('X')}<span>${esc(nameOf(d.x))}</span></li>` +
-      `<li>${icon('O')}<span class="${d.o ? '' : 'wait'}">${d.o ? esc(nameOf(d.o)) : 'wartet auf Mitspieler …'}</span></li>`;
+      `<li>${icon('X')}<span>${esc(xN)}</span></li>` +
+      `<li>${icon('O')}<span class="${oN ? '' : 'wait'}">${oN ? esc(oN) : 'wartet auf Mitspieler …'}</span></li>`;
   }
-  if ($('o-code') !== document.activeElement && $('o-code').value !== (S.codeDraft || '')) $('o-code').value = S.codeDraft || '';
+  if (document.activeElement !== $('o-name') && $('o-name').value !== S.name) $('o-name').value = S.name || '';
 }
 
 function winLine(l) {
@@ -520,34 +529,30 @@ function winLine(l) {
   return `<svg class="win" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="${a[0] - ex}" y1="${a[1] - ey}" x2="${b[0] + ex}" y2="${b[1] + ey}"/></svg>`;
 }
 
-/* ---------- Start ---------- */
-function start(data) {
-  S = fresh();
-  try { const st = JSON.parse(localStorage.getItem('ttt-v1') || 'null'); if (st) Object.assign(S, st, { turn: st.starter || 'X' }); } catch (e) {}
-  if (data && data.board) Object.assign(S, data);
-  if (S.mode === 'online' && !hashCode()) S.mode = 'cpu';
-  checkHash();
-  render(); maybeCpu();
-}
-
+/* ---------- Bedienung ---------- */
 $('board').addEventListener('click', e => {
   const c = e.target.closest('.cell'); if (!c) return;
   if (S.mode === 'online') playOnline(+c.dataset.i); else playLocal(+c.dataset.i);
 });
-$('new').addEventListener('click', () => S.mode === 'online' ? newRoundOnline() : newRoundLocal());
+$('new').addEventListener('click', () => S.mode === 'online' ? newOnline() : newRoundLocal());
 $('undo').addEventListener('click', undo);
 $('reset').addEventListener('click', () => { S.score = { X: 0, O: 0, D: 0 }; S.round = 1; save(); render(); });
 document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
   const was = S.mode;
   S.mode = r.value;
   if (r.value === 'online') { clearTimeout(cpuTimer); render(); return; }
-  if (was === 'online') leave(true);
+  if (was === 'online') leave();
   S.score = { X: 0, O: 0, D: 0 }; S.round = 1; S.starter = 'X'; S.hist = []; newRoundLocal();
 }));
 document.querySelectorAll('input[name=lvl]').forEach(r => r.addEventListener('change', () => { S.lvl = r.value; save(); }));
-$('o-create').addEventListener('click', createLobby);
-$('o-joinform').addEventListener('submit', e => { e.preventDefault(); joinCode($('o-code').value); });
-$('o-code').addEventListener('input', e => { S.codeDraft = e.target.value; });
+$('o-name').addEventListener('input', e => { S.name = e.target.value; save(); });
+$('o-create').addEventListener('click', () => hostLobby());
+$('o-joinform').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = $('o-code').value.trim().toLowerCase().replace(/^.*#/, '');
+  if (!/^[a-z0-9]{6}$/.test(c)) { setMsg('Ein Code hat 6 Zeichen, z. B. k7m2qa.'); return; }
+  joinLobby(c);
+});
 $('o-leave').addEventListener('click', () => leave());
 $('o-copy').addEventListener('click', async () => {
   const inp = $('o-link');
@@ -556,28 +561,17 @@ $('o-copy').addEventListener('click', async () => {
   setTimeout(() => { $('o-copy').textContent = 'Kopieren'; }, 1800);
 });
 $('o-link').addEventListener('focus', e => e.target.select());
-addEventListener('hashchange', checkHash);
+addEventListener('hashchange', fromHash);
 addEventListener('keydown', e => {
   if (e.target.matches('input:not([type=radio]),textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^[1-9]$/.test(e.key)) S.mode === 'online' ? playOnline(+e.key - 1) : playLocal(+e.key - 1);
-  else if (e.key.toLowerCase() === 'n') S.mode === 'online' ? newRoundOnline() : newRoundLocal();
+  else if (e.key.toLowerCase() === 'n') S.mode === 'online' ? newOnline() : newRoundLocal();
 });
+addEventListener('pagehide', () => { try { peer && peer.destroy(); } catch (e) {} });
 
-window.claude?.hot?.snapshot(() => S);
-window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-
-(async () => {
-  if (!window.claude?.use) { svc = 'none'; render(); return; }
-  try {
-    [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
-    me = user ? await user.id() : null;
-    const c = user ? await user.can('data.write') : null;
-    canWrite = c !== false;
-  } catch (e) {}
-  svc = db && me ? 'ok' : 'none';
-  if (svc === 'ok' && pendingCode) { const c = pendingCode; pendingCode = null; watch(c); }
-  render();
-})();
+render();
+fromHash();
+maybeCpu();
 }
 </script>
 </body>
