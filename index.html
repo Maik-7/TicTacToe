@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic Tac Toe</title>
+<meta name="claude:search" content="Ein Tic-Tac-Toe-Spiel im Browser, auch Drei gewinnt oder Kreis und Kreuz genannt. Man spielt gegen den Computer in drei Stufen, zu zweit an einem Gerät oder online: eine Lobby erstellen und einen Mitspieler per Link oder Code einladen. Mit Punktestand und markierter Gewinnreihe, in einem roten Spielkasten mit schwarzen Kreuzen und gelben Kreisen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#d93a2b,#2a0e0b);
+  --bg2:light-dark(#b82a1e,#1d0907);
+  --ink:light-dark(#fff,#fbe9e5);
+  --box:light-dark(#fff7ef,#3b1612);
+  --tile:light-dark(#fff,#4a1c17);
+  --tile2:light-dark(#f4e6da,#2f100d);
+  --x:light-dark(#1b1b1f,#fff);
+  --o:light-dark(#ffb800,#ffc933);
+  --line:light-dark(#d93a2b,#ff6b5a);
+  --muted:light-dark(#6b5a52,#d7b5ae);
+  --boxink:light-dark(#1b1b1f,#fbe9e5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;
+  background-image:radial-gradient(circle at 15% 10%,rgba(255,255,255,.14) 0 22%,transparent 23%),radial-gradient(circle at 92% 88%,rgba(0,0,0,.14) 0 26%,transparent 27%)}
+main{min-height:100%;display:grid;place-items:center;padding:24px max(16px,4vw)}
+.wrap{width:100%;max-width:1000px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:clamp(36px,6vw,52px);line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.01em}
+.sub{margin:0 0 20px;opacity:.9}
+/* Spielkasten */
+.box{background:var(--box);border-radius:28px;padding:clamp(14px,2.6vw,24px);color:var(--boxink);
+  box-shadow:0 2px 0 rgba(255,255,255,.5) inset,0 18px 0 -6px var(--bg2),0 30px 50px rgba(0,0,0,.28)}
+.status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px 14px;font-weight:700;font-size:18px;min-height:32px}
+.turn{display:flex;align-items:center;gap:10px}
+.turn svg{width:28px;height:28px;flex:none}
+#round{color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap}
+.board{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:clamp(8px,1.6vw,12px);aspect-ratio:1;
+  background:var(--tile2);border-radius:20px;padding:clamp(8px,1.6vw,12px)}
+.cell{appearance:none;border:0;border-radius:14px;background:var(--tile);cursor:pointer;padding:0;min-height:0;position:relative;
+  box-shadow:0 4px 0 var(--tile2),0 5px 0 rgba(0,0,0,.08);transition:transform .12s,background .12s;font:inherit;color:inherit}
+.cell:hover:not(:disabled){transform:translateY(-2px);background:light-dark(#fffaf4,#56211b)}
+.cell:disabled{cursor:default}
+.cell:focus-visible{outline:4px solid var(--line);outline-offset:2px}
+.cell>svg,.cell>.ghost{position:absolute;inset:14%;width:72%;height:72%;overflow:visible}
+.ghost svg{width:100%;height:100%}
+.cell.dim{opacity:.35}
+.ghost{opacity:0}
+.cell:hover:not(:disabled) .ghost{opacity:.15}
+.mx path{stroke:var(--x);stroke-width:15;stroke-linecap:round;fill:none}
+.mo circle{stroke:var(--o);stroke-width:15;fill:none}
+.mx .sh path{stroke:rgba(0,0,0,.12);transform:translate(3px,5px)}
+.mo .sh circle{stroke:rgba(0,0,0,.12);transform:translate(3px,5px)}
+.draw path,.draw circle{stroke-dasharray:300;stroke-dashoffset:300;animation:d .32s ease-out forwards}
+.draw path:nth-of-type(2){animation-delay:.14s}
+@keyframes d{to{stroke-dashoffset:0}}
+.win{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+.win line{stroke:var(--line);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:140;stroke-dashoffset:140;animation:d .45s .2s ease-out forwards}
+@media (prefers-reduced-motion:reduce){.draw path,.draw circle,.win line{animation:none;stroke-dashoffset:0}.cell{transition:none}}
+.actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+button.b{appearance:none;border:0;border-radius:999px;min-height:44px;padding:0 20px;font:600 16px Rubik,system-ui,sans-serif;cursor:pointer;
+  background:var(--boxink);color:var(--box)}
+button.b.alt{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+button.b.lt{background:var(--ink);color:var(--bg)}
+button.b:disabled{opacity:.4;cursor:default}
+button.b:focus-visible,.seg input:focus-visible+span,input.t:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+/* Seitenleiste */
+.side{display:grid;gap:20px}
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sc{background:var(--bg2);border-radius:18px;padding:12px 14px;display:grid;gap:2px}
+.sc b{font-size:clamp(32px,5vw,44px);line-height:1;font-weight:800}
+.sc span{font-size:14px;opacity:.9;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sc svg{width:16px;height:16px;flex:none}
+.sc.lead{box-shadow:inset 0 0 0 3px var(--o)}
+fieldset{border:0;margin:0;padding:0}
+legend{font-weight:700;margin-bottom:8px;padding:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px;background:var(--bg2);padding:5px;border-radius:999px;width:fit-content;max-width:100%}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:40px;padding:0 16px;border-radius:999px;font-weight:600;cursor:pointer}
+.seg input:checked+span{background:var(--ink);color:var(--bg)}
+.note{font-size:14px;opacity:.85;margin:0}
+.hidden{display:none!important}
+kbd{font:inherit;font-weight:700}
+/* Online */
+.onl{background:var(--bg2);border-radius:22px;padding:16px;display:grid;gap:12px}
+.onl h2{margin:0;font-size:20px;line-height:1.2}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input.t{flex:1 1 140px;min-height:44px;border-radius:999px;border:0;padding:0 16px;font:500 16px Rubik,system-ui,sans-serif;background:var(--ink);color:#1b1b1f}
+#o-code{text-transform:lowercase;letter-spacing:.08em}
+.or{font-size:14px;opacity:.8}
+.code{font-size:28px;font-weight:800;letter-spacing:.12em}
+.players{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.players li{display:flex;align-items:center;gap:8px}
+.players svg{width:20px;height:20px;flex:none}
+.wait{opacity:.7;font-style:italic}
+#o-msg:empty{display:none}
+#o-msg{background:rgba(0,0,0,.18);border-radius:12px;padding:10px 12px;font-size:14px;margin:0}
+</style>
+</head>
+<body>
+<main>
+<div class="wrap">
+  <section>
+    <h1>Tic Tac Toe</h1>
+    <p class="sub">Drei in einer Reihe gewinnt – waagerecht, senkrecht oder diagonal.</p>
+    <div class="box">
+      <div class="status" aria-live="polite">
+        <div class="turn" id="turn"></div>
+        <div id="round"></div>
+      </div>
+      <div class="board" id="board" role="grid" aria-label="Spielfeld"></div>
+      <div class="actions">
+        <button class="b" id="new">Neue Runde</button>
+        <button class="b alt" id="undo">Rückgängig</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="score" id="score"></div>
+    <fieldset>
+      <legend>Gegner</legend>
+      <div class="seg">
+        <label><input type="radio" name="mode" id="m-cpu" value="cpu"><span>Computer</span></label>
+        <label><input type="radio" name="mode" id="m-pvp" value="pvp"><span>Zwei Spieler</span></label>
+        <label><input type="radio" name="mode" id="m-online" value="online"><span>Online</span></label>
+      </div>
+    </fieldset>
+    <fieldset id="lvlbox">
+      <legend>Stärke des Computers</legend>
+      <div class="seg">
+        <label><input type="radio" name="lvl" id="l-easy" value="easy"><span>Leicht</span></label>
+        <label><input type="radio" name="lvl" id="l-mid" value="mid"><span>Mittel</span></label>
+        <label><input type="radio" name="lvl" id="l-hard" value="hard"><span>Unschlagbar</span></label>
+      </div>
+    </fieldset>
+
+    <div class="onl hidden" id="onl">
+      <div id="o-idle" class="hidden" style="display:grid;gap:12px">
+        <h2>Online gegen einen Freund</h2>
+        <button class="b lt" id="o-create">Lobby erstellen</button>
+        <div class="or">oder mit Code beitreten:</div>
+        <form class="row" id="o-joinform">
+          <input class="t" id="o-code" maxlength="6" placeholder="z. B. k7m2qa" autocomplete="off" aria-label="Lobby-Code">
+          <button class="b alt" id="o-join" type="submit">Beitreten</button>
+        </form>
+      </div>
+      <div id="o-lobby" class="hidden" style="display:grid;gap:12px">
+        <div class="row" style="justify-content:space-between">
+          <h2>Lobby</h2><span class="code" id="o-codeview"></span>
+        </div>
+        <div>
+          <div class="note" style="margin-bottom:6px">Einladungslink für deinen Mitspieler:</div>
+          <div class="row">
+            <input class="t" id="o-link" readonly aria-label="Einladungslink">
+            <button class="b lt" id="o-copy">Kopieren</button>
+          </div>
+        </div>
+        <ul class="players" id="o-players"></ul>
+        <div><button class="b alt" id="o-leave">Lobby verlassen</button></div>
+      </div>
+      <p id="o-msg" role="status"></p>
+    </div>
+
+    <div id="resetbox">
+      <button class="b alt" id="reset">Punktestand zurücksetzen</button>
+    </div>
+    <p class="note" id="hint">Wer anfängt, wechselt jede Runde. Tastatur: Ziffern <kbd>1</kbd>–<kbd>9</kbd> setzen ein Zeichen, <kbd>N</kbd> startet eine neue Runde.</p>
+  </aside>
+</div>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const BASE = 'https://claude.ai/artifact/2vRACskCZfQCCBDk3vSRzy';
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const EMPTY = () => Array(9).fill('');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const svgX = (cls='') => `<svg viewBox="0 0 100 100" class="mx ${cls}"><g class="sh"><path d="M18 18 L82 82"/><path d="M82 18 L18 82"/></g><g><path d="M18 18 L82 82"/><path d="M82 18 L18 82"/></g></svg>`;
+const svgO = (cls='') => `<svg viewBox="0 0 100 100" class="mo ${cls}"><g class="sh"><circle cx="50" cy="50" r="33"/></g><g><circle cx="50" cy="50" r="33" transform="rotate(-90 50 50)"/></g></svg>`;
+const icon = (p, cls) => p === 'X' ? svgX(cls) : svgO(cls);
+const other = p => p === 'X' ? 'O' : 'X';
+
+/* ---------- lokales Spiel ---------- */
+let S;
+const fresh = () => ({ board: EMPTY(), hist: [], starter: 'X', turn: 'X', mode: 'cpu', lvl: 'mid',
+  score: { X: 0, O: 0, D: 0 }, round: 1, done: false, last: -1, codeDraft: '' });
+
+function winner(b) {
+  for (const l of LINES) { const [a,c,d] = l; if (b[a] && b[a] === b[c] && b[a] === b[d]) return { p: b[a], line: l }; }
+  return b.every(v => v) ? { p: 'D' } : null;
+}
+
+function minimax(b, me, cur, depth) {
+  const w = winner(b);
+  if (w) return w.p === 'D' ? 0 : (w.p === me ? 10 - depth : depth - 10);
+  let best = cur === me ? -99 : 99;
+  for (let i = 0; i < 9; i++) if (!b[i]) {
+    b[i] = cur;
+    const v = minimax(b, me, other(cur), depth + 1);
+    b[i] = '';
+    best = cur === me ? Math.max(best, v) : Math.min(best, v);
+  }
+  return best;
+}
+
+function cpuMove() {
+  const b = S.board.slice(), me = 'O', free = b.map((v,i) => v ? -1 : i).filter(i => i >= 0);
+  const rnd = () => free[Math.floor(Math.random() * free.length)];
+  if (S.lvl === 'easy' && Math.random() < .75) return rnd();
+  if (S.lvl === 'mid' && Math.random() < .35) return rnd();
+  let best = -99, moves = [];
+  for (const i of free) {
+    b[i] = me; const v = minimax(b, me, 'X', 1); b[i] = '';
+    if (v > best) { best = v; moves = [i]; } else if (v === best) moves.push(i);
+  }
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
+function save() {
+  try { localStorage.setItem('ttt-v1', JSON.stringify({ score: S.score, mode: S.mode === 'online' ? 'cpu' : S.mode, lvl: S.lvl, round: S.round, starter: S.starter })); } catch (e) {}
+}
+
+let cpuTimer = 0;
+function playLocal(i, byCpu) {
+  if (S.done || S.board[i]) return;
+  if (!byCpu && S.mode === 'cpu' && S.turn === 'O') return;
+  S.hist.push(i);
+  S.board[i] = S.turn;
+  S.last = i;
+  const w = winner(S.board);
+  if (w) { S.done = true; S.score[w.p]++; save(); }
+  else S.turn = other(S.turn);
+  render();
+  maybeCpu();
+}
+
+function maybeCpu() {
+  clearTimeout(cpuTimer);
+  if (S.mode === 'cpu' && S.turn === 'O' && !S.done) cpuTimer = setTimeout(() => playLocal(cpuMove(), true), 420);
+}
+
+function newRoundLocal() {
+  clearTimeout(cpuTimer);
+  if (S.hist.length) { S.round++; S.starter = other(S.starter); }
+  S.board = EMPTY(); S.hist = []; S.done = false; S.turn = S.starter; S.last = -1;
+  save(); render(); maybeCpu();
+}
+
+function undo() {
+  clearTimeout(cpuTimer);
+  if (S.mode === 'online' || !S.hist.length) return;
+  const w = winner(S.board);
+  if (w) S.score[w.p] = Math.max(0, S.score[w.p] - 1);
+  let n = (S.mode === 'cpu' && S.hist.length >= 2 && S.board[S.hist[S.hist.length - 1]] === 'O') ? 2 : 1;
+  while (n-- && S.hist.length) { const i = S.hist.pop(); S.turn = S.board[i]; S.board[i] = ''; }
+  S.done = false; S.last = -1;
+  save(); render(); maybeCpu();
+}
+
+/* ---------- online ---------- */
+let db = null, user = null, me = null, canWrite = true, svc = 'wait';
+const names = {};
+let G = null; // { code, ref, unsub, data, loaded, timer, claiming, writing }
+let oMsg = '';
+
+function setMsg(t) { oMsg = t || ''; render(); }
+
+function newCode() {
+  const a = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let s = ''; for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)];
+  return s;
+}
+
+function setHash(code) {
+  try {
+    if (code) history.replaceState(null, '', '#g-' + code);
+    else history.replaceState(null, '', location.pathname + location.search);
+  } catch (e) { if (code) location.hash = 'g-' + code; }
+}
+
+function nameOf(id) {
+  if (!id) return '';
+  if (id === me) return 'Du';
+  return names[id] || 'Mitspieler';
+}
+
+let nameKey = '';
+async function loadNames(ids) {
+  ids = ids.filter(Boolean);
+  const k = ids.join(',');
+  if (!user || k === nameKey) return;
+  nameKey = k;
+  try {
+    const ps = await user.profiles(ids);
+    for (const id of ids) if (ps && ps[id]) names[id] = ps[id].name || '';
+  } catch (e) {}
+  render();
+}
+
+function leave(silent) {
+  if (G) { try { G.unsub && G.unsub(); } catch (e) {} clearTimeout(G.timer); }
+  G = null;
+  setHash('');
+  if (!silent) setMsg('');
+}
+
+function watch(code) {
+  leave(true);
+  const ref = db.doc('games/' + code);
+  G = { code, ref, data: null, loaded: false, claiming: false, writing: false };
+  oMsg = 'Verbinde mit der Lobby …';
+  G.timer = setTimeout(() => { if (G && !G.loaded) setMsg('Die Lobby lässt sich gerade nicht laden. Prüfe deine Verbindung – es wird weiter versucht.'); }, 10000);
+  const g = G;
+  g.unsub = ref.onSnapshot(snap => {
+    if (G !== g) return;
+    if (snap.metadata.fromCache && !snap.exists) return;
+    if (!snap.metadata.fromCache) { g.loaded = true; clearTimeout(g.timer); }
+    if (!snap.exists) {
+      if (g.loaded) { leave(true); setMsg('Diese Lobby gibt es nicht (mehr). Prüfe den Code oder erstelle eine neue.'); }
+      return;
+    }
+    const prev = g.data;
+    g.data = snap.data();
+    setHash(code);
+    if (g.loaded) {
+      const d = g.data;
+      if (d.x !== me && d.o !== me) {
+        if (!d.o && canWrite) claimSeat(g);
+        else oMsg = canWrite ? 'Die Lobby ist voll – du schaust zu.' : 'Du schaust zu. Zum Mitspielen muss der Besitzer dieser Seite dich als Bearbeiter einladen.';
+      } else if (/Verbinde|nicht laden/.test(oMsg)) oMsg = '';
+      if (prev && !prev.o && d.o && d.x === me) oMsg = '';
+    }
+    loadNames([g.data.x, g.data.o]);
+    render();
+  }, err => {
+    if (G !== g) return;
+    clearTimeout(g.timer);
+    setMsg('Verbindung zur Lobby verloren. Lade die Seite neu, um es nochmal zu versuchen.');
+  });
+}
+
+async function claimSeat(g) {
+  if (g.claiming) return;
+  g.claiming = true;
+  try {
+    const r = await g.ref.acquire({ holder: me, ttlMs: 5000 });
+    if (!r.acquired) { g.claiming = false; return; }
+    const snap = await g.ref.get();
+    const d = snap.exists ? snap.data() : null;
+    if (d && !d.o && d.x !== me) { await g.ref.update({ o: me }); oMsg = ''; }
+  } catch (e) {
+    if (e && e.code === 'invalid_argument') { canWrite = false; oMsg = 'Du schaust zu. Zum Mitspielen muss der Besitzer dieser Seite dich als Bearbeiter einladen.'; }
+    else oMsg = 'Beitreten hat nicht geklappt. Versuch es gleich nochmal.';
+  }
+  g.claiming = false;
+  render();
+}
+
+async function createLobby() {
+  if (svc !== 'ok') return;
+  if (!canWrite) { setMsg('Du kannst hier keine Lobby erstellen. Der Besitzer dieser Seite muss dich als Bearbeiter einladen.'); return; }
+  const code = newCode();
+  $('o-create').disabled = true;
+  try {
+    await db.doc('games/' + code).set({ x: me, o: null, board: EMPTY(), turn: 'X', starter: 'X', round: 1,
+      score: { X: 0, O: 0, D: 0 }, done: false, last: -1, created: Date.now() });
+    watch(code);
+  } catch (e) {
+    if (e && e.code === 'invalid_argument') canWrite = false;
+    setMsg(e && e.code === 'quota_exceeded' ? 'Es sind zu viele Lobbys gespeichert. Bitte den Besitzer, alte zu löschen.' : 'Die Lobby konnte nicht erstellt werden. Versuch es nochmal.');
+  }
+  $('o-create').disabled = false;
+}
+
+function joinCode(raw) {
+  const code = String(raw || '').trim().toLowerCase().replace(/^.*#g-/, '');
+  if (!/^[a-z0-9]{6}$/.test(code)) { setMsg('Ein Code hat 6 Zeichen, z. B. k7m2qa.'); return; }
+  if (svc !== 'ok') { pendingCode = code; return; }
+  watch(code);
+  render();
+}
+
+function seat() {
+  if (!G || !G.data) return null;
+  return G.data.x === me ? 'X' : G.data.o === me ? 'O' : null;
+}
+
+async function writeGame(patch) {
+  if (!G || G.writing) return;
+  const g = G;
+  g.writing = true;
+  g.data = Object.assign({}, g.data, patch); // sofort zeigen
+  render();
+  try { await g.ref.update(Object.assign({ moved: Date.now() }, patch)); }
+  catch (e) { setMsg('Der Zug wurde nicht gespeichert. Versuch es nochmal.'); }
+  g.writing = false;
+}
+
+function playOnline(i) {
+  const d = G && G.data, s = seat();
+  if (!d || !d.o || d.done || d.board[i] || s !== d.turn) return;
+  const board = d.board.slice(); board[i] = s;
+  const w = winner(board);
+  const score = Object.assign({}, d.score);
+  if (w) score[w.p] = (score[w.p] || 0) + 1;
+  writeGame({ board, last: i, turn: w ? d.turn : other(d.turn), done: !!w, score });
+}
+
+function newRoundOnline() {
+  const d = G && G.data;
+  if (!d || !seat() || !(d.done || d.board.every(v => !v))) return;
+  if (d.board.every(v => !v)) return;
+  const st = other(d.starter || 'X');
+  writeGame({ board: EMPTY(), turn: st, starter: st, round: (d.round || 1) + 1, done: false, last: -1 });
+}
+
+let pendingCode = null;
+function hashCode() {
+  const m = /^#g-([a-z0-9]{6})$/.exec(location.hash || '');
+  return m ? m[1] : null;
+}
+function checkHash() {
+  const c = hashCode();
+  if (!S || !c || (G && G.code === c)) return;
+  S.mode = 'online';
+  if (svc === 'ok') watch(c); else pendingCode = c;
+  render();
+}
+
+/* ---------- Anzeige ---------- */
+function view() {
+  if (S.mode !== 'online') {
+    const nm = S.mode === 'cpu' ? { X: 'Du', O: 'Computer' } : { X: 'Spieler X', O: 'Spieler O' };
+    return { board: S.board, turn: S.turn, done: S.done, last: S.last, score: S.score, round: S.round, nm,
+      canPlay: !S.done && !(S.mode === 'cpu' && S.turn === 'O') };
+  }
+  const d = G && G.data;
+  if (!d) return { board: EMPTY(), turn: 'X', done: false, last: -1, score: { X: 0, O: 0, D: 0 }, round: 0, nm: { X: 'X', O: 'O' }, canPlay: false, empty: true };
+  const s = seat();
+  return { board: d.board, turn: d.turn, done: d.done, last: d.last, score: d.score || { X: 0, O: 0, D: 0 }, round: d.round,
+    nm: { X: nameOf(d.x) || 'X', O: d.o ? nameOf(d.o) : 'Wartet …' }, canPlay: !!(d.o && !d.done && s === d.turn), seat: s, d };
+}
+
+let lastDrawn = '';
+function render() {
+  if (!S) return;
+  const V = view(), w = winner(V.board), online = S.mode === 'online';
+  const key = V.board.join('') + V.last;
+  const anim = key !== lastDrawn && V.last >= 0; lastDrawn = key;
+
+  $('board').innerHTML = V.board.map((v, i) => {
+    const dim = w && w.line && !w.line.includes(i);
+    const inner = v ? icon(v, anim && i === V.last ? 'draw' : '') : (V.canPlay ? `<span class="ghost">${icon(V.turn)}</span>` : '');
+    return `<button class="cell${dim ? ' dim' : ''}" data-i="${i}" aria-label="Feld ${i + 1}, ${v || 'leer'}" ${v || !V.canPlay ? 'disabled' : ''}>${inner}</button>`;
+  }).join('') + (w && w.line ? winLine(w.line) : '');
+
+  // Statuszeile
+  let st;
+  if (online && V.empty) st = svc === 'none' ? 'Online ist hier nicht verfügbar' : 'Erstelle eine Lobby oder tritt bei';
+  else if (online && !V.d.o) st = `${icon('X')}<span>Warte auf Mitspieler …</span>`;
+  else if (w && w.p === 'D') st = 'Unentschieden!';
+  else if (w) {
+    let t;
+    if (online) t = V.seat ? (w.p === V.seat ? 'Du hast gewonnen!' : esc(V.nm[w.p]) + ' gewinnt.') : esc(V.nm[w.p]) + ' gewinnt!';
+    else if (S.mode === 'cpu') t = w.p === 'X' ? 'Du hast gewonnen!' : 'Der Computer gewinnt.';
+    else t = V.nm[w.p] + ' gewinnt!';
+    st = `${icon(w.p)}<span>${t}</span>`;
+  } else {
+    let t;
+    if (online) t = V.seat === V.turn ? 'Du bist dran' : esc(V.nm[V.turn]) + ' ist dran';
+    else if (S.mode === 'cpu') t = V.turn === 'O' ? 'Computer überlegt …' : 'Du bist dran';
+    else t = V.nm[V.turn] + ' ist dran';
+    st = `${icon(V.turn)}<span>${t}</span>`;
+  }
+  $('turn').innerHTML = st;
+  $('round').textContent = V.round ? `Runde ${V.round}` : '';
+
+  const sc = V.score, lead = sc.X === sc.O ? '' : (sc.X > sc.O ? 'X' : 'O');
+  $('score').innerHTML = [['X', V.nm.X], ['D', 'Remis'], ['O', V.nm.O]].map(([k, n]) =>
+    `<div class="sc${lead === k ? ' lead' : ''}"><b>${sc[k] || 0}</b><span>${k === 'D' ? '' : icon(k)}${esc(n)}</span></div>`).join('');
+
+  $('m-' + S.mode).checked = true;
+  $('l-' + S.lvl).checked = true;
+  $('lvlbox').classList.toggle('hidden', S.mode !== 'cpu');
+  $('undo').classList.toggle('hidden', online);
+  $('undo').disabled = !S.hist.length;
+  $('resetbox').classList.toggle('hidden', online);
+  $('hint').classList.toggle('hidden', online);
+  $('new').disabled = online && !(V.d && V.seat && V.done);
+
+  // Online-Bereich
+  $('onl').classList.toggle('hidden', !online);
+  $('o-idle').classList.toggle('hidden', !online || !!G || svc !== 'ok');
+  $('o-lobby').classList.toggle('hidden', !online || !G || !G.data);
+  if (online && svc === 'wait' && !oMsg) $('o-msg').textContent = 'Verbinde …';
+  else if (online && svc === 'none') $('o-msg').textContent = 'Online-Spiele brauchen eine Anmeldung bei Claude. Öffne die Seite über ihren claude.ai-Link und melde dich an.';
+  else $('o-msg').textContent = oMsg;
+  if (G && G.data) {
+    $('o-codeview').textContent = G.code;
+    const link = BASE + '#g-' + G.code;
+    if ($('o-link').value !== link) $('o-link').value = link;
+    const d = G.data;
+    $('o-players').innerHTML =
+      `<li>${icon('X')}<span>${esc(nameOf(d.x))}</span></li>` +
+      `<li>${icon('O')}<span class="${d.o ? '' : 'wait'}">${d.o ? esc(nameOf(d.o)) : 'wartet auf Mitspieler …'}</span></li>`;
+  }
+  if ($('o-code') !== document.activeElement && $('o-code').value !== (S.codeDraft || '')) $('o-code').value = S.codeDraft || '';
+}
+
+function winLine(l) {
+  const c = i => [16.9 + (i % 3) * 33.1, 16.9 + Math.floor(i / 3) * 33.1];
+  const [a, b] = [c(l[0]), c(l[2])];
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), ex = dx / len * 9, ey = dy / len * 9;
+  return `<svg class="win" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="${a[0] - ex}" y1="${a[1] - ey}" x2="${b[0] + ex}" y2="${b[1] + ey}"/></svg>`;
+}
+
+/* ---------- Start ---------- */
+function start(data) {
+  S = fresh();
+  try { const st = JSON.parse(localStorage.getItem('ttt-v1') || 'null'); if (st) Object.assign(S, st, { turn: st.starter || 'X' }); } catch (e) {}
+  if (data && data.board) Object.assign(S, data);
+  if (S.mode === 'online' && !hashCode()) S.mode = 'cpu';
+  checkHash();
+  render(); maybeCpu();
+}
+
+$('board').addEventListener('click', e => {
+  const c = e.target.closest('.cell'); if (!c) return;
+  if (S.mode === 'online') playOnline(+c.dataset.i); else playLocal(+c.dataset.i);
+});
+$('new').addEventListener('click', () => S.mode === 'online' ? newRoundOnline() : newRoundLocal());
+$('undo').addEventListener('click', undo);
+$('reset').addEventListener('click', () => { S.score = { X: 0, O: 0, D: 0 }; S.round = 1; save(); render(); });
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+  const was = S.mode;
+  S.mode = r.value;
+  if (r.value === 'online') { clearTimeout(cpuTimer); render(); return; }
+  if (was === 'online') leave(true);
+  S.score = { X: 0, O: 0, D: 0 }; S.round = 1; S.starter = 'X'; S.hist = []; newRoundLocal();
+}));
+document.querySelectorAll('input[name=lvl]').forEach(r => r.addEventListener('change', () => { S.lvl = r.value; save(); }));
+$('o-create').addEventListener('click', createLobby);
+$('o-joinform').addEventListener('submit', e => { e.preventDefault(); joinCode($('o-code').value); });
+$('o-code').addEventListener('input', e => { S.codeDraft = e.target.value; });
+$('o-leave').addEventListener('click', () => leave());
+$('o-copy').addEventListener('click', async () => {
+  const inp = $('o-link');
+  try { await navigator.clipboard.writeText(inp.value); $('o-copy').textContent = 'Kopiert!'; }
+  catch (e) { inp.focus(); inp.select(); $('o-copy').textContent = 'Markiert – Strg+C'; }
+  setTimeout(() => { $('o-copy').textContent = 'Kopieren'; }, 1800);
+});
+$('o-link').addEventListener('focus', e => e.target.select());
+addEventListener('hashchange', checkHash);
+addEventListener('keydown', e => {
+  if (e.target.matches('input:not([type=radio]),textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[1-9]$/.test(e.key)) S.mode === 'online' ? playOnline(+e.key - 1) : playLocal(+e.key - 1);
+  else if (e.key.toLowerCase() === 'n') S.mode === 'online' ? newRoundOnline() : newRoundLocal();
+});
+
+window.claude?.hot?.snapshot(() => S);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+(async () => {
+  if (!window.claude?.use) { svc = 'none'; render(); return; }
+  try {
+    [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    me = user ? await user.id() : null;
+    const c = user ? await user.can('data.write') : null;
+    canWrite = c !== false;
+  } catch (e) {}
+  svc = db && me ? 'ok' : 'none';
+  if (svc === 'ok' && pendingCode) { const c = pendingCode; pendingCode = null; watch(c); }
+  render();
+})();
+}
+</script>
+</body>
+</html>
